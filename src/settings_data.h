@@ -281,6 +281,7 @@ static const struct string_to_enum_def mouse_action_enum_data[] = {
         {"context",        MOUSE_CONTEXT },
         {"context_all",    MOUSE_CONTEXT_ALL },
         {"open_url",       MOUSE_OPEN_URL },
+        {"run_command",    MOUSE_RUN_COMMAND },
         ENUM_END,
 };
 
@@ -1194,6 +1195,18 @@ static const struct setting allowed_settings[] = {
                 .value = &settings.mouse_right_click,
                 .parser = NULL,
                 .parser_data = GINT_TO_POINTER(MOUSE_LIST),
+                .different_default = true, // phyOS dunstrc: run_command, close_current
+        },
+        {
+                .name = "mouse_command",
+                .section = "global",
+                .description = "Command run by the run_command mouse action, with the clicked notification in DUNST_* environment variables",
+                .type = TYPE_STRING,
+                .default_value = "",
+                .value = &settings.mouse_command,
+                .parser = NULL,
+                .parser_data = NULL,
+                .different_default = true, // phyOS dunstrc: ardai-popup --ask-notification
         },
         {
                 .name = "icon_theme",

@@ -456,6 +456,16 @@ HISTORY.
 The command that will be run when opening the context menu. Should be either
 a dmenu command or a dmenu-compatible menu.
 
+=item B<mouse_command> (default: "")
+
+The command run by the B<run_command> mouse action. It gets the clicked
+notification in the same DUNST_* environment variables that rule scripts get
+(DUNST_APP_NAME, DUNST_SUMMARY, DUNST_BODY, DUNST_URGENCY, DUNST_URLS and the
+rest), and nothing on its command line. A leading ~ is expanded. Example:
+
+    mouse_right_click = run_command, close_current
+    mouse_command = ardai-popup --ask-notification
+
 =item B<browser> (default: "/usr/bin/xdg-open")
 
 The command that will be run when opening a URL. The URL to be opened will be
@@ -498,7 +508,7 @@ single notification.
 To avoid the corners clipping the icon or text the corner radius will be
 automatically lowered to half of the notification height if it exceeds it.
 
-=item B<mouse_left/middle/right_click> (values: [none/do_action/close_current/close_all/context/context_all])
+=item B<mouse_left/middle/right_click> (values: [none/do_action/close_current/close_all/context/context_all/open_url/run_command])
 
 Defines action of mouse click. A touch input in Wayland acts as a mouse left
 click.
@@ -526,6 +536,10 @@ Close current notification.
 =item B<close_all> (default for mouse_right_click)
 
 Close all notifications.
+
+=item B<run_command>
+
+Run B<mouse_command> for the clicked notification.
 
 =item B<context>
 

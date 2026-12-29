@@ -205,6 +205,13 @@ void notification_icon_replace_data(struct notification *n, GVariant *new_icon);
  * settings.always_run_script is not set, do nothing.
  */
 void notification_run_script(struct notification *n);
+
+/**
+ * Run settings.mouse_command for the clicked notification \p n, with its
+ * details in the same DUNST_* environment variables that rule scripts get.
+ * Nothing is passed on the command line.
+ */
+void notification_run_command(struct notification *n);
 /**
  * print a human readable representation
  * of the given notification to stdout.
