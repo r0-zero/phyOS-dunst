@@ -104,6 +104,31 @@ void notification_print(const struct notification *n)
         fflush(stdout);
 }
 
+/*
+ * Sets the DUNST_* environment variables for n. Only called in a forked child that is
+ * about to exec a rule script or the mouse_command.
+ */
+static void notification_setenv(const struct notification *n)
+{
+        gchar *n_id_str = g_strdup_printf("%i", n->id);
+        gchar *n_progress_str = g_strdup_printf("%i", n->progress);
+        gchar *n_timeout_str = g_strdup_printf("%li", n->timeout/1000);
+        gchar *n_timestamp_str = g_strdup_printf("%li", n->timestamp / 1000);
+        safe_setenv("DUNST_APP_NAME",  n->appname ? n->appname : "");
+        safe_setenv("DUNST_SUMMARY",   n->summary ? n->summary : "");
+        safe_setenv("DUNST_BODY",      n->body ? n->body : "");
+        safe_setenv("DUNST_ICON_PATH", n->icon_path);
+        safe_setenv("DUNST_URGENCY",   notification_urgency_to_string(n->urgency));
+        safe_setenv("DUNST_ID",        n_id_str);
+        safe_setenv("DUNST_PROGRESS",  n_progress_str);
+        safe_setenv("DUNST_CATEGORY",  n->category);
+        safe_setenv("DUNST_STACK_TAG", n->stack_tag);
+        safe_setenv("DUNST_URLS",      n->urls);
+        safe_setenv("DUNST_TIMEOUT",   n_timeout_str);
+        safe_setenv("DUNST_TIMESTAMP", n_timestamp_str);
+        safe_setenv("DUNST_DESKTOP_ENTRY", n->desktop_entry);
+}
+
 /* see notification.h */
 void notification_run_script(struct notification *n)
 {
@@ -137,25 +162,7 @@ void notification_run_script(struct notification *n)
                         if (pid2) {
                                 exit(0);
                         } else {
-                                // Set environment variables
-                                gchar *n_id_str = g_strdup_printf("%i", n->id);
-                                gchar *n_progress_str = g_strdup_printf("%i", n->progress);
-                                gchar *n_timeout_str = g_strdup_printf("%li", n->timeout/1000);
-                                gchar *n_timestamp_str = g_strdup_printf("%li", n->timestamp / 1000);
-                                safe_setenv("DUNST_APP_NAME",  appname);
-                                safe_setenv("DUNST_SUMMARY",   summary);
-                                safe_setenv("DUNST_BODY",      body);
-                                safe_setenv("DUNST_ICON_PATH", n->icon_path);
-                                safe_setenv("DUNST_URGENCY",   urgency);
-                                safe_setenv("DUNST_ID",        n_id_str);
-                                safe_setenv("DUNST_PROGRESS",  n_progress_str);
-                                safe_setenv("DUNST_CATEGORY",  n->category);
-                                safe_setenv("DUNST_STACK_TAG", n->stack_tag);
-                                safe_setenv("DUNST_URLS",      n->urls);
-                                safe_setenv("DUNST_TIMEOUT",   n_timeout_str);
-                                safe_setenv("DUNST_TIMESTAMP", n_timestamp_str);
-                                safe_setenv("DUNST_STACK_TAG", n->stack_tag);
-                                safe_setenv("DUNST_DESKTOP_ENTRY", n->desktop_entry);
+                                notification_setenv(n);
 
                                 execlp(script,
                                                 script,
@@ -171,6 +178,43 @@ void notification_run_script(struct notification *n)
                         }
                 }
         }
+}
+
+/* see notification.h */
+void notification_run_command(struct notification *n)
+{
+        GError *err = NULL;
+        char **argv = NULL;
+
+        if (STR_EMPTY(settings.mouse_command)) {
+                LOG_W("run_command clicked, but mouse_command is not set");
+                return;
+        }
+        if (!g_shell_parse_argv(settings.mouse_command, NULL, &argv, &err)) {
+                LOG_W("Unable to parse mouse_command '%s': %s",
+                                settings.mouse_command, err->message);
+                g_error_free(err);
+                return;
+        }
+        argv[0] = string_to_path(argv[0]);
+
+        int pid1 = fork();
+
+        if (pid1 < 0) {
+                LOG_W("Unable to run mouse_command: %s", strerror(errno));
+        } else if (pid1) {
+                int status;
+                waitpid(pid1, &status, 0);
+        } else {
+                // second fork so the command never becomes a zombie of dunst
+                if (fork())
+                        _exit(0);
+                notification_setenv(n);
+                execvp(argv[0], argv);
+                LOG_W("Unable to run mouse_command %s: %s", argv[0], strerror(errno));
+                _exit(EXIT_FAILURE);
+        }
+        g_strfreev(argv);
 }
 
 /*

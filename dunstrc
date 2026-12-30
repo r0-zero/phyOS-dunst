@@ -288,11 +288,17 @@
     # * close_all: Close all notifications.
     # * context: Open context menu for the notification.
     # * context_all: Open context menu for all notifications.
+    # * run_command: Run mouse_command with the notification in DUNST_*
+    #                environment variables.
     # These values can be strung together for each mouse event, and
     # will be executed in sequence.
     mouse_left_click = close_current
     mouse_middle_click = do_action, close_current
-    mouse_right_click = close_all
+    mouse_right_click = run_command, close_current
+
+    # Command for run_command: right click asks ardai about the notification
+    # (ardai-popup opens with a question about it in its field).
+    mouse_command = ardai-popup --ask-notification
 
 # Experimental features that may or may not work correctly. Do not expect them
 # to have a consistent behaviour across releases.

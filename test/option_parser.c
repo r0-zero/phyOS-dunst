@@ -374,6 +374,7 @@ TEST test_string_to_list(void)
                 "none, close_current",
                 "close_all,close_current",
                 "close_all,close_current,close_all",
+                "run_command, close_current",
         };
         const enum mouse_action results[][4] = {
                 {MOUSE_CLOSE_CURRENT, MOUSE_ACTION_END},
@@ -381,6 +382,7 @@ TEST test_string_to_list(void)
                 {MOUSE_NONE, MOUSE_CLOSE_CURRENT, MOUSE_ACTION_END},
                 {MOUSE_CLOSE_ALL, MOUSE_CLOSE_CURRENT, MOUSE_ACTION_END},
                 {MOUSE_CLOSE_ALL, MOUSE_CLOSE_CURRENT, MOUSE_CLOSE_ALL, MOUSE_ACTION_END},
+                {MOUSE_RUN_COMMAND, MOUSE_CLOSE_CURRENT, MOUSE_ACTION_END},
         };
 
         char buf[50];
