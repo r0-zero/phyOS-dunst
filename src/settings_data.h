@@ -150,6 +150,7 @@ static const struct rule empty_rule = {
         .match_transient = -1,
         .set_transient   = -1,
         .icon_position   = -1,
+        .origin          = -1,
         .skip_display    = -1,
         .word_wrap       = -1,
         .ellipsize       = -1,
@@ -1422,6 +1423,7 @@ static const struct setting allowed_settings[] = {
                 .value = &settings.origin,
                 .parser = string_parse_enum,
                 .parser_data = origin_enum_data,
+                .rule_offset = offsetof(struct rule, origin),
         },
         {
                 .name = "width",

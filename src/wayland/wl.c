@@ -691,8 +691,9 @@ static void send_frame() {
                                 dim.w, dim.h);
 
                 // Put the window at the right position
+                int origin = queues_get_lane();
                 zwlr_layer_surface_v1_set_anchor(ctx.layer_surface,
-                        settings.origin);
+                        origin >= 0 ? origin : settings.origin);
                 zwlr_layer_surface_v1_set_margin(ctx.layer_surface,
                                 // Offsets where no anchors are specified are
                                 // ignored. We can safely assume the offset is

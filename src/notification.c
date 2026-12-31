@@ -247,6 +247,16 @@ int notification_cmp(const struct notification *a, const struct notification *b)
 }
 
 /* see notification.h */
+int notification_origin(const struct notification *n)
+{
+        if (n->origin_req >= 0)
+                return n->origin_req;
+        if (n->origin >= 0)
+                return n->origin;
+        return settings.origin;
+}
+
+/* see notification.h */
 int notification_cmp_data(const void *va, const void *vb, void *data)
 {
         struct notification *a = (struct notification *) va;
@@ -469,6 +479,9 @@ struct notification *notification_create(void)
         n->progress_bar_alignment = PANGO_ALIGN_CENTER;
         n->hide_text = false;
         n->icon_position = ICON_LEFT;
+        n->origin = -1;
+        n->origin_req = -1;
+        n->lane_paused = false;
         n->min_icon_size = 32;
         n->max_icon_size = 32;
         n->receiving_raw_icon = false;

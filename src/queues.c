@@ -66,6 +66,18 @@ unsigned int queues_length_waiting(void)
 }
 
 /* see queues.h */
+unsigned int queues_length_waiting_unseen(void)
+{
+        unsigned int count = 0;
+        for (GList *iter = g_queue_peek_head_link(waiting); iter; iter = iter->next) {
+                const struct notification *n = iter->data;
+                if (!n->lane_paused)
+                        count++;
+        }
+        return count;
+}
+
+/* see queues.h */
 unsigned int queues_length_displayed(void)
 {
         return displayed->length;
@@ -409,6 +421,49 @@ void queues_history_push_all(void)
 }
 
 /* see queues.h */
+/* The origin of the notifications on screen. Notifications share one window,
+ * so only one origin (a lane) is shown at a time; the others wait. -1: none */
+static int lane = -1;
+
+/* true if \p a should decide the lane over \p b: higher urgency, then newer */
+static bool lane_beats(const struct notification *a, const struct notification *b)
+{
+        if (!b)
+                return true;
+        if (a->urgency != b->urgency)
+                return a->urgency > b->urgency;
+        if (a->timestamp != b->timestamp)
+                return a->timestamp > b->timestamp;
+        return a->id > b->id;
+}
+
+/* Pick the lane from every notification that could be on screen now */
+static int queues_pick_lane(struct dunst_status status)
+{
+        const struct notification *best = NULL;
+
+        for (GList *iter = g_queue_peek_head_link(displayed); iter; iter = iter->next) {
+                struct notification *n = iter->data;
+                if (queues_notification_is_ready(n, status, true) && lane_beats(n, best))
+                        best = n;
+        }
+        for (GList *iter = g_queue_peek_head_link(waiting); iter; iter = iter->next) {
+                struct notification *n = iter->data;
+                if (n->skip_display && !n->redisplayed)
+                        continue;
+                if (queues_notification_is_ready(n, status, false) && lane_beats(n, best))
+                        best = n;
+        }
+
+        return best ? notification_origin(best) : -1;
+}
+
+/* see queues.h */
+int queues_get_lane(void)
+{
+        return displayed->length > 0 ? lane : -1;
+}
+
 void queues_update(struct dunst_status status, gint64 time)
 {
         GList *iter, *nextiter;
@@ -450,6 +505,33 @@ void queues_update(struct dunst_status status, gint64 time)
                 iter = nextiter;
         }
 
+        lane = queues_pick_lane(status);
+
+        /* Hide what belongs to another lane. Its timeout keeps running. */
+        iter = g_queue_peek_head_link(displayed);
+        while (iter) {
+                struct notification *n = iter->data;
+                nextiter = iter->next;
+
+                if (!notification_is_locked(n) && notification_origin(n) != lane) {
+                        n->lane_paused = true;
+                        g_queue_delete_link(displayed, iter);
+                        g_queue_insert_sorted(waiting, n, notification_cmp_data, NULL);
+                }
+                iter = nextiter;
+        }
+
+        /* A hidden notification can time out before its lane comes back */
+        iter = g_queue_peek_head_link(waiting);
+        while (iter) {
+                struct notification *n = iter->data;
+                nextiter = iter->next;
+
+                if (n->lane_paused && queues_notification_is_finished(n, status, time))
+                        queues_notification_close(n, REASON_TIME);
+                iter = nextiter;
+        }
+
         int cur_displayed_limit;
         if (settings.notification_limit == 0)
                 cur_displayed_limit = INT_MAX;
@@ -473,8 +555,20 @@ void queues_update(struct dunst_status status, gint64 time)
                         continue;
                 }
 
-                n->start = time_monotonic_now();
-                notification_run_script(n);
+                /* skip_display ones are never shown, so any lane takes them */
+                bool skipped = n->skip_display && !n->redisplayed;
+                if (!skipped && notification_origin(n) != lane) {
+                        iter = nextiter;
+                        continue;
+                }
+
+                if (n->lane_paused) {
+                        /* back from a pause: keep its start time, its script ran */
+                        n->lane_paused = false;
+                } else {
+                        n->start = time_monotonic_now();
+                        notification_run_script(n);
+                }
 
                 if (n->skip_display && !n->redisplayed) {
                         queues_notification_close(n, REASON_USER);
@@ -501,15 +595,20 @@ void queues_update(struct dunst_status status, gint64 time)
                 while (   (i_waiting   = g_queue_peek_head_link(waiting))
                        && (i_displayed = g_queue_peek_tail_link(displayed))) {
 
-                        while (i_waiting && ! queues_notification_is_ready(i_waiting->data, status, false)) {
+                        while (i_waiting && (! queues_notification_is_ready(i_waiting->data, status, false)
+                                             || notification_origin(i_waiting->data) != lane)) {
                                 i_waiting = i_waiting->prev;
                         }
 
                         if (i_waiting && notification_cmp(i_displayed->data, i_waiting->data) > 0) {
                                 struct notification *todisp = i_waiting->data;
 
-                                todisp->start = time_monotonic_now();
-                                notification_run_script(todisp);
+                                if (todisp->lane_paused) {
+                                        todisp->lane_paused = false;
+                                } else {
+                                        todisp->start = time_monotonic_now();
+                                        notification_run_script(todisp);
+                                }
 
                                 queues_swap_notifications(displayed, i_displayed, waiting, i_waiting);
                         } else {
@@ -545,6 +644,17 @@ gint64 queues_get_next_datachange(gint64 time)
                                 sleep = MIN(sleep, (S2US(1) - (age % S2US(1))));
                         else
                                 sleep = MIN(sleep, settings.show_age_threshold - age);
+                }
+        }
+
+        /* a notification hidden by another lane still has to time out */
+        for (GList *iter = g_queue_peek_head_link(waiting); iter;
+                        iter = iter->next) {
+                struct notification *n = iter->data;
+
+                if (n->lane_paused && n->timeout > 0) {
+                        gint64 ttl = n->timeout - (time - n->start);
+                        sleep = MIN(sleep, MAX(ttl, 0));
                 }
         }
 

@@ -484,6 +484,33 @@ static void dbus_cb_GetCapabilities(
         g_dbus_connection_flush(connection, NULL, NULL, NULL);
 }
 
+/**
+ * Map a position name (as in the `origin` setting) to enum origin_values.
+ *
+ * @return the origin, or -1 if \p name names no position
+ */
+static int origin_from_name(const char *name)
+{
+        static const struct { const char *name; int origin; } names[] = {
+                { "top-left",      ORIGIN_TOP_LEFT },
+                { "top-center",    ORIGIN_TOP_CENTER },
+                { "top-right",     ORIGIN_TOP_RIGHT },
+                { "bottom-left",   ORIGIN_BOTTOM_LEFT },
+                { "bottom-center", ORIGIN_BOTTOM_CENTER },
+                { "bottom-right",  ORIGIN_BOTTOM_RIGHT },
+                { "left-center",   ORIGIN_LEFT_CENTER },
+                { "right-center",  ORIGIN_RIGHT_CENTER },
+                { "center",        ORIGIN_CENTER },
+        };
+
+        if (!name)
+                return -1;
+        for (size_t i = 0; i < G_N_ELEMENTS(names); i++)
+                if (STR_EQ(name, names[i].name))
+                        return names[i].origin;
+        return -1;
+}
+
 static struct notification *dbus_message_to_notification(const gchar *sender, GVariant *parameters)
 {
         /* Assert that the parameters' type is actually correct. Albeit usually DBus
@@ -514,23 +541,9 @@ static struct notification *dbus_message_to_notification(const gchar *sender, GV
         g_variant_iter_next(&i, "@a{?*}", &hints);
         g_variant_iter_next(&i, "i", &timeout);
 
-                /* Change notification position */
-        if (!strcmp(n->appname, "top-center"))
-                settings.origin = ORIGIN_TOP_CENTER;
-        else if (!strcmp(n->appname, "top-left"))
-                settings.origin = ORIGIN_TOP_LEFT;
-        else if (!strcmp(n->appname, "bottom-right"))
-                settings.origin = ORIGIN_BOTTOM_RIGHT;
-        else if (!strcmp(n->appname, "bottom-center"))
-                settings.origin = ORIGIN_BOTTOM_CENTER;
-        else if (!strcmp(n->appname, "bottom-left"))
-                settings.origin = ORIGIN_BOTTOM_LEFT;
-        else if (!strcmp(n->appname, "left-center"))
-                settings.origin = ORIGIN_LEFT_CENTER;
-        else if (!strcmp(n->appname, "center"))
-                settings.origin = ORIGIN_CENTER;
-        else
-                settings.origin = ORIGIN_TOP_RIGHT;
+        /* phyOS: an appname that names a position (e.g. `dunstify -a top-center`)
+         * asks for the notification to be shown there */
+        n->origin_req = origin_from_name(n->appname);
 
         gsize num = 0;
         while (actions[num]) {
@@ -551,6 +564,13 @@ static struct notification *dbus_message_to_notification(const gchar *sender, GV
         // First process the items that can be filtered on
         if ((dict_value = g_variant_lookup_value(hints, "urgency", G_VARIANT_TYPE_BYTE))) {
                 n->urgency = g_variant_get_byte(dict_value);
+                g_variant_unref(dict_value);
+        }
+
+        if ((dict_value = g_variant_lookup_value(hints, "x-phyos-origin", G_VARIANT_TYPE_STRING))) {
+                int origin = origin_from_name(g_variant_get_string(dict_value, NULL));
+                if (origin >= 0)
+                        n->origin_req = origin;
                 g_variant_unref(dict_value);
         }
 
