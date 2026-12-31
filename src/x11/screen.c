@@ -298,21 +298,79 @@ bool window_is_fullscreen(Window window)
 }
 
 /*
+ * Return the index of the screen that contains the point (x, y), or -1 if
+ * no screen does.
+ */
+static int screen_at(int x, int y)
+{
+        for (int i = 0; i < screens_len; i++) {
+                if (INRECT(x, y, screens[i].x, screens[i].y,
+                                 screens[i].w, screens[i].h))
+                        return i;
+        }
+        return -1;
+}
+
+/*
+ * Return the index of the screen under the pointer, or -1.
+ */
+static int screen_of_pointer(Window root)
+{
+        int x, y, dummy;
+        unsigned int dummy_ui;
+        Window dummy_win;
+
+        if (!XQueryPointer(xctx.dpy, root, &dummy_win, &dummy_win,
+                           &x, &y, &dummy, &dummy, &dummy_ui))
+                return -1;
+        return screen_at(x, y);
+}
+
+/*
+ * Return the index of the screen that holds the center of the window with
+ * the keyboard focus, or -1 if no window has the focus, the window is on
+ * another X screen or its center is on no screen (a window that the window
+ * manager has moved off screen to hide it, for example).
+ *
+ * The center is used, not the top-left corner, so a floating window that
+ * spans two monitors counts for the one that shows most of it.
+ */
+static int screen_of_focus(Window root)
+{
+        Window focused = get_focused_window();
+        XWindowAttributes wa;
+        Window child_return;
+        int x, y;
+
+        if (!focused)
+                return -1;
+        if (!XGetWindowAttributes(xctx.dpy, focused, &wa))
+                return -1;
+        if (!XTranslateCoordinates(xctx.dpy, focused, root,
+                                   wa.width / 2, wa.height / 2,
+                                   &x, &y, &child_return))
+                return -1;
+        return screen_at(x, y);
+}
+
+/*
  * Select the screen on which the Window
  * should be displayed.
+ *
+ * follow = keyboard: the screen of the focused window, else the screen
+ *                    under the pointer, else screen 0
+ * follow = mouse:    the screen under the pointer, else screen 0
+ * follow = none:     the configured monitor, else screen 0
  */
 const struct screen_info *get_active_screen(void)
 {
-        int ret = 0;
-        bool force_follow_mouse = false;
+        int ret = -1;
 
         if (settings.f_mode == FOLLOW_NONE) {
                 if (settings.monitor >= 0 && settings.monitor < screens_len) {
                         ret = settings.monitor;
                 }
-                goto sc_cleanup;
         } else {
-                int x, y;
                 assert(settings.f_mode == FOLLOW_MOUSE
                                 || settings.f_mode == FOLLOW_KEYBOARD);
 
@@ -321,65 +379,17 @@ const struct screen_info *get_active_screen(void)
                 Window root =
                         RootWindow(xctx.dpy, DefaultScreen(xctx.dpy));
 
-                if (settings.f_mode == FOLLOW_KEYBOARD) {
-                        Window focused = get_focused_window();
+                if (settings.f_mode == FOLLOW_KEYBOARD)
+                        ret = screen_of_focus(root);
+                if (ret < 0)
+                        ret = screen_of_pointer(root);
 
-                        if (!focused) {
-                                /*
-                                 * If no window is focused, or the focus is set
-                                 * to dynamically change to the root window of
-                                 * the screen the pointer is on, force following
-                                 * the mouse.
-                                 */
-                                force_follow_mouse = true;
-                        } else {
-                                Window child_return;
-                                /*
-                                 * The window with input focus might be on a
-                                 * different X screen. Use the mouse location
-                                 * in that case.
-                                 */
-                                force_follow_mouse = !XTranslateCoordinates(
-                                                        xctx.dpy, focused,root,
-                                                        0, 0, &x, &y,
-                                                        &child_return);
-                        }
-                }
-
-                if (settings.f_mode == FOLLOW_MOUSE || force_follow_mouse) {
-                        int dummy;
-                        unsigned int dummy_ui;
-                        Window dummy_win;
-
-                        XQueryPointer(xctx.dpy,
-                                      root,
-                                      &dummy_win,
-                                      &dummy_win,
-                                      &x,
-                                      &y,
-                                      &dummy,
-                                      &dummy,
-                                      &dummy_ui);
-                }
-
-                for (int i = 0; i < screens_len; i++) {
-                        if (INRECT(x, y, screens[i].x, screens[i].y,
-                                         screens[i].w, screens[i].h)) {
-                                ret = i;
-                        }
-                }
-
-                if (ret > 0)
-                        goto sc_cleanup;
-
-                /* something seems to be wrong. Fall back to default */
-                ret = 0;
-                goto sc_cleanup;
+                x_follow_tear_down_error_handler();
         }
-sc_cleanup:
-        x_follow_tear_down_error_handler();
+
+        if (ret < 0 || ret >= screens_len)
+                ret = 0;
         assert(screens);
-        assert(ret >= 0 && ret < screens_len);
         return &screens[ret];
 }
 
