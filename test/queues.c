@@ -979,11 +979,114 @@ TEST test_queue_no_sort_and_pause(void)
         PASS();
 }
 
+/* phyOS lanes: only notifications of one origin are on screen at a time */
+TEST test_queue_lanes_newest_wins(void)
+{
+        queues_init();
+
+        struct notification *card = test_notification("card", 10);
+        card->origin_req = ORIGIN_TOP_RIGHT;
+        queues_notification_insert(card);
+        queues_update(STATUS_NORMAL, time_monotonic_now());
+        QUEUE_LEN_ALL(0, 1, 0);
+        ASSERT_EQ(ORIGIN_TOP_RIGHT, queues_get_lane());
+
+        struct notification *osd = test_notification("osd", 10);
+        osd->origin_req = ORIGIN_TOP_CENTER;
+        queues_notification_insert(osd);
+        osd->timestamp = card->timestamp + 1;
+        queues_update(STATUS_NORMAL, time_monotonic_now());
+
+        QUEUE_LEN_ALL(1, 1, 0);
+        QUEUE_CONTAINS(DISP, osd);
+        QUEUE_CONTAINS(WAIT, card);
+        ASSERT(card->lane_paused);
+        ASSERT_EQ(ORIGIN_TOP_CENTER, queues_get_lane());
+        ASSERT_EQ(0, queues_length_waiting_unseen());
+
+        /* the card comes back when the OSD is gone, with its old start time */
+        gint64 card_start = card->start;
+        queues_notification_close(osd, REASON_USER);
+        queues_update(STATUS_NORMAL, time_monotonic_now());
+        QUEUE_LEN_ALL(0, 1, 1);
+        QUEUE_CONTAINS(DISP, card);
+        ASSERT_FALSE(card->lane_paused);
+        ASSERT_EQ(card_start, card->start);
+        ASSERT_EQ(ORIGIN_TOP_RIGHT, queues_get_lane());
+
+        queues_teardown();
+        PASS();
+}
+
+TEST test_queue_lanes_urgency_first(void)
+{
+        queues_init();
+
+        struct notification *crit = test_notification("approval", 0);
+        crit->urgency = URG_CRIT;
+        crit->origin = ORIGIN_CENTER;   /* as set by a rule */
+        queues_notification_insert(crit);
+
+        struct notification *card = test_notification("card", 10);
+        queues_notification_insert(card);
+        card->timestamp = crit->timestamp + 1;
+
+        queues_update(STATUS_NORMAL, time_monotonic_now());
+        QUEUE_LEN_ALL(1, 1, 0);
+        QUEUE_CONTAINS(DISP, crit);
+        ASSERT_EQ(1, queues_length_waiting_unseen());
+        ASSERT_EQ(ORIGIN_CENTER, queues_get_lane());
+
+        queues_teardown();
+        PASS();
+}
+
+TEST test_queue_lanes_sender_beats_rule(void)
+{
+        struct notification *n = test_notification("n", 10);
+        n->origin = ORIGIN_CENTER;
+        ASSERT_EQ(ORIGIN_CENTER, notification_origin(n));
+        n->origin_req = ORIGIN_TOP_CENTER;
+        ASSERT_EQ(ORIGIN_TOP_CENTER, notification_origin(n));
+        notification_unref(n);
+        PASS();
+}
+
+TEST test_queue_lanes_paused_times_out(void)
+{
+        queues_init();
+
+        struct notification *osd = test_notification("osd", 2);
+        osd->origin_req = ORIGIN_TOP_CENTER;
+        queues_notification_insert(osd);
+        queues_update(STATUS_NORMAL, time_monotonic_now());
+        QUEUE_CONTAINS(DISP, osd);
+
+        struct notification *card = test_notification("card", 10);
+        queues_notification_insert(card);
+        card->timestamp = osd->timestamp + 1;
+        queues_update(STATUS_NORMAL, time_monotonic_now());
+        QUEUE_CONTAINS(WAIT, osd);
+        ASSERT(queues_get_next_datachange(time_monotonic_now()) <= S2US(2));
+
+        /* three seconds later the hidden OSD is over and never comes back */
+        queues_update(STATUS_NORMAL, time_monotonic_now() + S2US(3));
+        QUEUE_LEN_ALL(0, 1, 1);
+        QUEUE_CONTAINS(DISP, card);
+
+        queues_teardown();
+        PASS();
+}
+
 SUITE(suite_queues)
 {
         bool store = settings.stack_duplicates;
         settings.stack_duplicates = false;
 
+        RUN_TEST(test_queue_lanes_newest_wins);
+        RUN_TEST(test_queue_lanes_urgency_first);
+        RUN_TEST(test_queue_lanes_sender_beats_rule);
+        RUN_TEST(test_queue_lanes_paused_times_out);
         RUN_TEST(test_datachange_beginning_empty);
         RUN_TEST(test_datachange_endless);
         RUN_TEST(test_datachange_endless_agethreshold);

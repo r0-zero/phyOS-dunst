@@ -408,7 +408,8 @@ static GSList *create_layouts(cairo_t *c)
 {
         GSList *layouts = NULL;
 
-        int qlen = queues_length_waiting();
+        /* phyOS: notifications hidden by another lane were seen, don't count them */
+        int qlen = queues_length_waiting_unseen();
         bool xmore_is_needed = qlen > 0 && settings.indicate_hidden;
 
         for (const GList *iter = queues_get_displayed();
@@ -817,8 +818,12 @@ void calc_window_pos(const struct screen_info *scr, int width, int height, int *
         if(!ret_x || !ret_y)
                 return;
 
+        int origin = queues_get_lane();
+        if (origin < 0)
+                origin = settings.origin;
+
         // horizontal
-        switch (settings.origin) {
+        switch (origin) {
                 case ORIGIN_TOP_LEFT:
                 case ORIGIN_LEFT_CENTER:
                 case ORIGIN_BOTTOM_LEFT:
@@ -838,7 +843,7 @@ void calc_window_pos(const struct screen_info *scr, int width, int height, int *
         }
 
         // vertical
-        switch (settings.origin) {
+        switch (origin) {
                 case ORIGIN_TOP_LEFT:
                 case ORIGIN_TOP_CENTER:
                 case ORIGIN_TOP_RIGHT:

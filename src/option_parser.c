@@ -452,6 +452,11 @@ void save_settings(struct ini *ini) {
                                                                 curr_entry.value,
                                                                 curr_section.name);
                                                 set_rule(curr_setting, curr_entry.value, curr_section.name);
+                                                /* the global origin is also the window's
+                                                 * fallback position, keep it in settings */
+                                                if (STR_EQ(curr_setting.name, "origin")
+                                                    && STR_EQ(curr_section.name, "global"))
+                                                        set_setting(curr_setting, curr_entry.value);
                                         } else {
                                                 LOG_W("Cannot use filtering rules in special section. Ignoring %s in section %s.",
                                                                 curr_entry.key,

@@ -67,6 +67,9 @@ struct notification {
         int min_icon_size;  /**< Minimum icon size. Also used for looking up icon names. */
         int max_icon_size; /**< Maximum icon size. */
         enum icon_position icon_position;       /**< Icon position (enum left,right,top,off). */
+        int origin;             /**< enum origin_values set by a rule, -1 if no rule set one */
+        int origin_req;         /**< enum origin_values asked for by the sender, -1 if none */
+        bool lane_paused;       /**< hidden because notifications at another origin are on screen */
         bool receiving_raw_icon; /**< Still waiting for raw icon to be received */
 
         gint64 start;      /**< begin of current display (in milliseconds) */
@@ -153,6 +156,12 @@ void notification_unref(struct notification *n);
  * Helper function to compare two given notifications.
  */
 int notification_cmp(const struct notification *a, const struct notification *b);
+
+/**
+ * The origin (enum origin_values) a notification wants to be shown at:
+ * the sender's choice first, then the one set by rules, then the global one.
+ */
+int notification_origin(const struct notification *n);
 
 /**
  * Wrapper for notification_cmp to match glib's

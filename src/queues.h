@@ -48,6 +48,12 @@ struct notification *queues_get_head_waiting(void);
 unsigned int queues_length_waiting(void);
 
 /**
+ * Returns the number of waiting notifications that were never shown:
+ * waiting ones minus those hidden for another lane.
+ */
+unsigned int queues_length_waiting_unseen(void);
+
+/**
  * Returns the current amount of notifications,
  * which are shown in the UI
  */
@@ -143,6 +149,12 @@ void queues_history_push_all(void);
  * @param status the current status of dunst
  * @param time the current time
  */
+/**
+ * The origin (enum origin_values) of the notifications on screen, or -1 if
+ * none is shown. Only notifications of one origin are shown at a time.
+ */
+int queues_get_lane(void);
+
 void queues_update(struct dunst_status status, gint64 time);
 
 /**

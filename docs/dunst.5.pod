@@ -133,6 +133,15 @@ Origin can be one of:
         center
         right-center
 
+phyOS: origin is also a rule, so a rule or urgency section can send some
+notifications elsewhere (e.g. B<origin = center> in B<[urgency_critical]>).
+The sender can choose too, and wins over rules: an appname that is one of the
+names above (C<dunstify -a top-center ...>) or the string hint
+B<x-phyos-origin>. All notifications share one window, so one origin (a lane)
+is shown at a time: the notification with the highest urgency, then the newest,
+picks it; the others wait and their timeouts keep running. Notifications hidden
+this way are not counted by B<indicate_hidden>.
+
 =item B<offset> format: (horizontal, vertical)
 
 Respectively the horizontal and vertical offset in pixels from the corner
