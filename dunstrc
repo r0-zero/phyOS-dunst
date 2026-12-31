@@ -17,7 +17,11 @@
     #
     # If this option is set to mouse or keyboard, the monitor option
     # will be ignored.
-    follow = none
+    #
+    # phyOS: keyboard, so notifications show on the monitor pdwm has
+    # selected. pdwm keeps the focus on that monitor even when it shows no
+    # window; when nothing has the focus, dunst uses the pointer's monitor.
+    follow = keyboard
 
     ### Geometry ###
 
