@@ -412,11 +412,21 @@
     appname = "top-center"
     # plain text from scripts (it can hold a bare "<")
     markup = no
-    format = "<span font_family='JetBrains Mono' size='15pt' weight='800'>%s</span><span size='10pt'>%b</span>"
+    # gauges send the icon as summary, "NN%" as body and the level as a
+    # progress hint (-h int:value:NN): one short line over a thin bar
+    format = "<span font_family='JetBrains Mono' size='11pt' weight='800'>%s  %b</span>"
     foreground = "#1e90ff"
+    alignment = center
     icon_position = left
-    min_icon_size = 28
-    max_icon_size = 28
+    min_icon_size = 20
+    max_icon_size = 20
+    # compact box: fixed 200px for gauges, grows up to 380px for longer text
+    width = (200, 380)
+    padding = 8
+    horizontal_padding = 14
+    progress_bar_height = 3
+    progress_bar_min_width = 0
+    progress_bar_max_width = 172
     timeout = 2
 
 # top-center + critical (battery low): red, stays until clicked
@@ -425,6 +435,8 @@
     msg_urgency = critical
     format = "<span font_family='Orbitron' size='11pt' weight='800' letter_spacing='1600'>%s%b</span>"
     foreground = "#ff2d3d"
+    padding = 12
+    horizontal_padding = 18
     timeout = 0
 
 # center: picture-only OSDs (mute, touchpad, charging)

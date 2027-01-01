@@ -58,6 +58,13 @@ struct rule {
         enum behavior_fullscreen fullscreen;
         bool enabled;
         int progress_bar_alignment;
+        /* per-rule layout, -1 (or a width of -1) keeps the global value */
+        int padding;
+        int h_padding;
+        struct length width;
+        int progress_bar_height;
+        int progress_bar_min_width;
+        int progress_bar_max_width;
         char *set_stack_tag; // this has to be the last modifying rule
 };
 
