@@ -1,0 +1,14 @@
+[global]
+    width = (300, 380)
+    padding = 16
+    horizontal_padding = 20
+    progress_bar_height = 4
+
+[lane-gauge]
+    appname = "gauge"
+    width = (200, 380)
+    padding = 8
+    horizontal_padding = 14
+    progress_bar_height = 3
+    progress_bar_min_width = 0
+    progress_bar_max_width = 172

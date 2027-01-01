@@ -997,6 +997,25 @@ The notification icon and progress bar will still be displayed. This option may
 be useful for notifications where an icon or progress bar may be sufficient
 information for the notification, such as audio volume or brightness level.
 
+=item C<width>, C<padding>, C<horizontal_padding>
+
+=item C<progress_bar_height>, C<progress_bar_min_width>, C<progress_bar_max_width>
+
+Same meaning as the global settings of the same name, but only for the
+notifications this rule matches. In [global] these keys still set the global
+values. Useful to give short gauge notifications (volume, brightness) a smaller
+box than normal notifications:
+
+    [volume]
+        appname = "top-center"
+        width = (200, 380)
+        padding = 8
+        horizontal_padding = 14
+        progress_bar_height = 3
+
+The window is as wide as its widest notification, so a compact rule only
+shrinks the box while no wider notification is shown next to it.
+
 =item B<markup> (values: [full/strip/no], default: no)
 
 Defines how markup in notifications is handled.

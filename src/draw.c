@@ -167,6 +167,42 @@ static struct color layout_get_sepcolor(struct colored_layout *cl,
         }
 }
 
+/* Layout values of a notification: a rule's value, or the global one */
+static int n_padding(const struct notification *n)
+{
+        return n->padding >= 0 ? n->padding : settings.padding;
+}
+
+static int n_h_padding(const struct notification *n)
+{
+        return n->h_padding >= 0 ? n->h_padding : settings.h_padding;
+}
+
+static int n_width_min(const struct notification *n)
+{
+        return n->width_min > 0 ? n->width_min : settings.width.min;
+}
+
+static int n_width_max(const struct notification *n)
+{
+        return n->width_max > 0 ? n->width_max : settings.width.max;
+}
+
+static int n_progress_bar_height(const struct notification *n)
+{
+        return n->progress_bar_height >= 0 ? n->progress_bar_height : settings.progress_bar_height;
+}
+
+static int n_progress_bar_min_width(const struct notification *n)
+{
+        return n->progress_bar_min_width >= 0 ? n->progress_bar_min_width : settings.progress_bar_min_width;
+}
+
+static int n_progress_bar_max_width(const struct notification *n)
+{
+        return n->progress_bar_max_width >= 0 ? n->progress_bar_max_width : settings.progress_bar_max_width;
+}
+
 static int get_horizontal_text_icon_padding(struct notification *n)
 {
         bool horizontal_icon = (
@@ -175,7 +211,7 @@ static int get_horizontal_text_icon_padding(struct notification *n)
         if (settings.text_icon_padding && horizontal_icon) {
                 return settings.text_icon_padding;
         } else {
-                return settings.h_padding;
+                return n_h_padding(n);
         }
 }
 
@@ -185,7 +221,7 @@ static int get_vertical_text_icon_padding(struct notification *n)
         if (settings.text_icon_padding && vertical_icon) {
                 return settings.text_icon_padding;
         } else {
-                return settings.padding;
+                return n_padding(n);
         }
 }
 
@@ -235,9 +271,9 @@ static void layout_setup(struct colored_layout *cl, int width, int height, doubl
 {
         int horizontal_padding = get_horizontal_text_icon_padding(cl->n);
         int icon_width = cl->icon ? get_icon_width(cl->icon, scale) + horizontal_padding : 0;
-        int text_width = width - 2 * settings.h_padding - (cl->n->icon_position == ICON_TOP ? 0 : icon_width);
-        int progress_bar_height = have_progress_bar(cl) ? settings.progress_bar_height + settings.padding : 0;
-        int max_text_height = MAX(0, settings.height - progress_bar_height - 2 * settings.padding);
+        int text_width = width - 2 * n_h_padding(cl->n) - (cl->n->icon_position == ICON_TOP ? 0 : icon_width);
+        int progress_bar_height = have_progress_bar(cl) ? n_progress_bar_height(cl->n) + n_padding(cl->n) : 0;
+        int max_text_height = MAX(0, settings.height - progress_bar_height - 2 * n_padding(cl->n));
         layout_setup_pango(cl->l, text_width, max_text_height, cl->n->word_wrap, cl->n->ellipsize, cl->n->alignment);
 }
 
@@ -254,12 +290,12 @@ static void free_colored_layout(void *data)
 static struct dimensions calculate_notification_dimensions(struct colored_layout *cl, double scale)
 {
         struct dimensions dim = { 0 };
-        layout_setup(cl, settings.width.max, settings.height, scale);
+        layout_setup(cl, n_width_max(cl->n), settings.height, scale);
 
         int horizontal_padding = get_horizontal_text_icon_padding(cl->n);
         int icon_width = cl->icon? get_icon_width(cl->icon, scale) + horizontal_padding : 0;
         int icon_height = cl->icon? get_icon_height(cl->icon, scale) : 0;
-        int progress_bar_height = have_progress_bar(cl) ? settings.progress_bar_height + settings.padding : 0;
+        int progress_bar_height = have_progress_bar(cl) ? n_progress_bar_height(cl->n) + n_padding(cl->n) : 0;
 
         int vertical_padding;
         if (cl->n->hide_text) {
@@ -278,14 +314,14 @@ static struct dimensions calculate_notification_dimensions(struct colored_layout
         }
 
         dim.h += progress_bar_height;
-        dim.w = dim.text_width + icon_width + 2 * settings.h_padding;
+        dim.w = dim.text_width + icon_width + 2 * n_h_padding(cl->n);
 
-        dim.h = MIN(settings.height, dim.h + settings.padding * 2);
-        dim.w = MAX(settings.width.min, dim.w);
+        dim.h = MIN(settings.height, dim.h + n_padding(cl->n) * 2);
+        dim.w = MAX(n_width_min(cl->n), dim.w);
         if (have_progress_bar(cl))
-                dim.w = MAX(settings.progress_bar_min_width, dim.w);
+                dim.w = MAX(n_progress_bar_min_width(cl->n), dim.w);
 
-        dim.w = MIN(settings.width.max, dim.w);
+        dim.w = MIN(n_width_max(cl->n), dim.w);
 
         cl->n->displayed_height = dim.h;
         return dim;
@@ -456,7 +492,7 @@ static int layout_get_height(struct colored_layout *cl, double scale)
                 h_icon = get_icon_height(cl->icon, scale);
 
         if (have_progress_bar(cl)) {
-                h_progress_bar = settings.progress_bar_height + settings.padding;
+                h_progress_bar = n_progress_bar_height(cl->n) + n_padding(cl->n);
         }
 
 
@@ -649,32 +685,32 @@ static void render_content(cairo_t *c, struct colored_layout *cl, int width, dou
         LOG_D("Layout height %i", h);
         int h_without_progress_bar = h;
         if (have_progress_bar(cl)) {
-                 h_without_progress_bar -= settings.progress_bar_height + settings.padding;
+                 h_without_progress_bar -= n_progress_bar_height(cl->n) + n_padding(cl->n);
         }
 
         if (!cl->n->hide_text) {
                 int h_text = 0;
                 get_text_size(cl->l, NULL, &h_text, scale);
 
-                int text_x = settings.h_padding,
-                    text_y = settings.padding + h_without_progress_bar / 2 - h_text / 2;
+                int text_x = n_h_padding(cl->n),
+                    text_y = n_padding(cl->n) + h_without_progress_bar / 2 - h_text / 2;
 
                 // text positioning
                 if (cl->icon) {
                         // vertical alignment
                         if (settings.vertical_alignment == VERTICAL_TOP) {
-                                text_y = settings.padding;
+                                text_y = n_padding(cl->n);
                         } else if (settings.vertical_alignment == VERTICAL_BOTTOM) {
-                                text_y = h_without_progress_bar + settings.padding - h_text;
+                                text_y = h_without_progress_bar + n_padding(cl->n) - h_text;
                                 if (text_y < 0)
-                                        text_y = settings.padding;
+                                        text_y = n_padding(cl->n);
                         } // else VERTICAL_CENTER
 
                         // icon position
                         if (cl->n->icon_position == ICON_LEFT) {
-                                text_x = get_icon_width(cl->icon, scale) + settings.h_padding + get_horizontal_text_icon_padding(cl->n);
+                                text_x = get_icon_width(cl->icon, scale) + n_h_padding(cl->n) + get_horizontal_text_icon_padding(cl->n);
                         } else if (cl->n->icon_position == ICON_TOP) {
-                                text_y = get_icon_height(cl->icon, scale) + settings.padding + get_vertical_text_icon_padding(cl->n);
+                                text_y = get_icon_height(cl->icon, scale) + n_padding(cl->n) + get_vertical_text_icon_padding(cl->n);
                         } // else ICON_RIGHT
                 }
                 cairo_move_to(c, round(text_x * scale), round(text_y * scale));
@@ -688,23 +724,23 @@ static void render_content(cairo_t *c, struct colored_layout *cl, int width, dou
         if (cl->icon) {
                 unsigned int image_width = get_icon_width(cl->icon, scale),
                              image_height = get_icon_height(cl->icon, scale),
-                             image_x = width - settings.h_padding - image_width,
-                             image_y = settings.padding + h_without_progress_bar/2 - image_height/2;
+                             image_x = width - n_h_padding(cl->n) - image_width,
+                             image_y = n_padding(cl->n) + h_without_progress_bar/2 - image_height/2;
 
                 // vertical alignment
                 if (settings.vertical_alignment == VERTICAL_TOP) {
-                        image_y = settings.padding;
+                        image_y = n_padding(cl->n);
                 } else if (settings.vertical_alignment == VERTICAL_BOTTOM) {
-                        image_y = h_without_progress_bar + settings.padding - image_height;
-                        if (image_y < settings.padding || image_y > h_without_progress_bar)
-                                image_y = settings.padding;
+                        image_y = h_without_progress_bar + n_padding(cl->n) - image_height;
+                        if (image_y < n_padding(cl->n) || image_y > h_without_progress_bar)
+                                image_y = n_padding(cl->n);
                 } // else VERTICAL_CENTER
 
                 // icon position
                 if (cl->n->icon_position == ICON_LEFT) {
-                        image_x = settings.h_padding;
+                        image_x = n_h_padding(cl->n);
                 } else if (cl->n->icon_position == ICON_TOP) {
-                        image_y = settings.padding;
+                        image_y = n_padding(cl->n);
                         image_x = width/2 - image_width/2;
                 } // else ICON_RIGHT
 
@@ -718,22 +754,22 @@ static void render_content(cairo_t *c, struct colored_layout *cl, int width, dou
                 int progress = MIN(cl->n->progress, 100);
                 unsigned int frame_x = 0;
                 unsigned int frame_width = settings.progress_bar_frame_width,
-                             progress_width = MIN(width - 2 * settings.h_padding, settings.progress_bar_max_width),
-                             progress_height = settings.progress_bar_height - frame_width,
-                             frame_y = settings.padding + h - settings.progress_bar_height,
+                             progress_width = MIN(width - 2 * n_h_padding(cl->n), n_progress_bar_max_width(cl->n)),
+                             progress_height = n_progress_bar_height(cl->n) - frame_width,
+                             frame_y = n_padding(cl->n) + h - n_progress_bar_height(cl->n),
                              progress_width_without_frame = progress_width - 2 * frame_width,
                              progress_width_1 = progress_width_without_frame * progress / 100,
                              progress_width_2 = progress_width_without_frame - progress_width_1;
 
                 switch (cl->n->progress_bar_alignment) {
                         case PANGO_ALIGN_LEFT:
-                             frame_x = settings.h_padding;
+                             frame_x = n_h_padding(cl->n);
                              break;
                         case PANGO_ALIGN_CENTER:
                              frame_x = width/2 - progress_width/2;
                              break;
                         case PANGO_ALIGN_RIGHT:
-                             frame_x = width - progress_width - settings.h_padding;
+                             frame_x = width - progress_width - n_h_padding(cl->n);
                              break;
                 }
                 unsigned int x_bar_1 = frame_x + frame_width,
@@ -747,8 +783,12 @@ static void render_content(cairo_t *c, struct colored_layout *cl, int width, dou
                 cairo_set_source_rgba(c, cl->highlight.r, cl->highlight.g, cl->highlight.b, cl->highlight.a);
                 draw_rect(c, x_bar_1, frame_y, progress_width_1, progress_height, scale);
                 cairo_fill(c);
-                // right side
-                cairo_set_source_rgba(c, cl->bg.r, cl->bg.g, cl->bg.b, cl->bg.a);
+                // right side: without a bar frame the background colour
+                // would hide the empty part, so draw a faint track instead
+                if (frame_width == 0)
+                        cairo_set_source_rgba(c, cl->highlight.r, cl->highlight.g, cl->highlight.b, cl->highlight.a * 0.22);
+                else
+                        cairo_set_source_rgba(c, cl->bg.r, cl->bg.g, cl->bg.b, cl->bg.a);
                 draw_rect(c, x_bar_2, frame_y, progress_width_2, progress_height, scale);
                 cairo_fill(c);
                 // border
@@ -780,7 +820,7 @@ static struct dimensions layout_render(cairo_surface_t *srf,
         get_text_size(cl->l, NULL, &h_text, scale);
 
         int bg_width = 0;
-        int bg_height = MIN(settings.height, (2 * settings.padding) + cl_h);
+        int bg_height = MIN(settings.height, (2 * n_padding(cl->n)) + cl_h);
 
         cairo_surface_t *content = render_background(srf, cl, cl_next, dim.y, dim.w, bg_height, dim.corner_radius, first, last, &bg_width, scale);
         cairo_t *c = cairo_create(content);
@@ -794,8 +834,8 @@ static struct dimensions layout_render(cairo_surface_t *srf,
         if (last)
                 dim.y += settings.frame_width;
 
-        if ((2 * settings.padding + cl_h) < settings.height)
-                dim.y += cl_h + 2 * settings.padding;
+        if ((2 * n_padding(cl->n) + cl_h) < settings.height)
+                dim.y += cl_h + 2 * n_padding(cl->n);
         else
                 dim.y += settings.height;
 

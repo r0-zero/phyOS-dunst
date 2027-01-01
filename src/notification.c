@@ -477,6 +477,13 @@ struct notification *notification_create(void)
         n->ellipsize = PANGO_ELLIPSIZE_MIDDLE;
         n->alignment = PANGO_ALIGN_LEFT;
         n->progress_bar_alignment = PANGO_ALIGN_CENTER;
+        n->padding = -1;
+        n->h_padding = -1;
+        n->width_min = -1;
+        n->width_max = -1;
+        n->progress_bar_height = -1;
+        n->progress_bar_min_width = -1;
+        n->progress_bar_max_width = -1;
         n->hide_text = false;
         n->icon_position = ICON_LEFT;
         n->origin = -1;

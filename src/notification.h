@@ -79,6 +79,15 @@ struct notification {
         int locked;     /**< If non-zero the notification is locked **/
         PangoAlignment progress_bar_alignment; /**< Horizontal alignment of the progress bar **/
 
+        /* Layout set by a rule, -1 (or a width of -1) means the global setting */
+        int padding;
+        int h_padding;
+        int width_min;
+        int width_max;
+        int progress_bar_height;
+        int progress_bar_min_width;
+        int progress_bar_max_width;
+
         GHashTable *actions;
         char *default_action_name; /**< The name of the action to be invoked on do_action */
 

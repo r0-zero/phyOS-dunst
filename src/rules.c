@@ -43,6 +43,20 @@ void rule_apply(struct rule *r, struct notification *n)
                 n->hide_text = r->hide_text;
         if (r->progress_bar_alignment != -1)
                 n->progress_bar_alignment = r->progress_bar_alignment;
+        if (r->padding != -1)
+                n->padding = r->padding;
+        if (r->h_padding != -1)
+                n->h_padding = r->h_padding;
+        if (r->width.min != -1) {
+                n->width_min = r->width.min;
+                n->width_max = r->width.max;
+        }
+        if (r->progress_bar_height != -1)
+                n->progress_bar_height = r->progress_bar_height;
+        if (r->progress_bar_min_width != -1)
+                n->progress_bar_min_width = r->progress_bar_min_width;
+        if (r->progress_bar_max_width != -1)
+                n->progress_bar_max_width = r->progress_bar_max_width;
         if (r->min_icon_size != -1)
                 n->min_icon_size = r->min_icon_size;
         if (r->max_icon_size != -1)
